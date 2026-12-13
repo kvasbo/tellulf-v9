@@ -23,7 +23,7 @@ func TestBuildPowerHidesAnOldReading(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			d := power.PowerData{Timestamp: c.at, CurrentPower: 1200, MonthlyConsumption: 100, Cap: 5000}
+			d := power.PowerData{MonthKnown: true, Timestamp: c.at, CurrentPower: 1200, MonthlyConsumption: 100, Cap: 5000}
 			p := BuildPower(d, power.Home, now)
 			if plain(p.Power) != c.want {
 				t.Errorf("power %q, want %q", p.Power, c.want)

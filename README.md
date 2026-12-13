@@ -86,15 +86,6 @@ ANTHROPIC_API_KEY=... go test -tags live -run Live -v ./internal/claude
 
   The design notes and the mockup it follows are in `docs/superpowers/specs/`.
 
-To try the cabin's power data without your own account, use Tibber's public demo token
-and home (the values in `stack.env`). Spot prices need no key:
-
-```sh
-TIBBER_KEY=3A77EECF61BD445F47241A5A36202185C35AF3AF58609E19B53F3A8872AD7BE1-1 \
-TIBBER_ID_CABIN=96a14971-525a-4420-aae9-e5aedaa129ff \
-TELLULF_DEV=1 go run .
-```
-
 ## Building and deploying
 
 ```sh
@@ -122,7 +113,7 @@ Three ways to set them:
 
 - **`.env` file** (local development): copy `.env.example` to `.env` in the repo root and
   fill it in. The app reads it at startup. It's gitignored.
-- **Shell**: `TIBBER_KEY=... go run .` or `export`. Shell values win over `.env`.
+- **Shell**: `ELVIA_TOKEN=... go run .` or `export`. Shell values win over `.env`.
 - **Docker**: `docker-compose.yml` passes the variables into the container. Compose itself
   fills `${...}` from a `.env` next to the compose file (or `stack.env` in Portainer).
   The `.env` in the repo is never copied into the image.
@@ -133,12 +124,11 @@ Three ways to set them:
 | `TELLULF_DEV` | Set to anything to serve static files from disk |
 | `TELLULF_DEBUG` | Set to anything to log routine fetches too |
 | `TELLULF_MODE_TIMEOUT` | How long a page other than the overview stays up: `90s`, `5m`, or seconds; `0` for good (default `2m`) |
-| `MQTT_HOST`, `MQTT_USER`, `MQTT_PASS` | Outdoor sensors and the mode, e.g. `mqtt://broker:1883` (port defaults to 1883) |
-| `ELVIA_TOKEN` | Power used at home, from Elvia (a personal token from Min side → Tilganger) |
-| `TIBBER_KEY`, `TIBBER_ID_CABIN` | The cabin's live power and use, from Tibber; both are required |
+| `MQTT_HOST`, `MQTT_USER`, `MQTT_PASS` | Outdoor sensors, the mode, and the power at home and at the cabin from the Tibber Pulses' HAN frames (`pulse/ams`, `hytta/tibber/pulse`), e.g. `mqtt://broker:1883` (port defaults to 1883) |
+| `ELVIA_TOKEN` | The home's hourly use, from Elvia (a personal token from Min side → Tilganger) |
 | `ANTHROPIC_API_KEY` | Claude's texts (optional) |
 | `TELLULF_CLAUDE_MODEL` | The model for them (default `claude-haiku-5-5`) |
-| `TELLULF_STATE_DIR` | A writable directory where Claude's texts are kept between restarts (optional; memory only without it) |
+| `TELLULF_STATE_DIR` | A writable directory where Claude's texts and the meters' hourly readings are kept between restarts (optional, but without it the cabin's month starts over at every restart) |
 | `SPOND_EMAIL`, `SPOND_PASSWORD` | The kids' activities and replies from Spond (optional; needs the calendar) |
 | `GOOGLE_KEY_B64` | Base64-encoded Google service account key (JSON) |
 | `CAL_ID_FELLES`, `CAL_ID_AUDUN` | Event calendars |
@@ -160,12 +150,11 @@ internal/
   calendar/           Google Calendar, kids' schedule, fading rules
   claude/             Claude's texts: today's sentence, short titles, the week
   entur/              metro departures
-  smarthouse/         MQTT sensor readings, the mode and the home's HAN frames
+  smarthouse/         MQTT sensor readings, the mode and the meters' HAN frames
   mode/               the pages (modes) and their paths
-  power/              power at home and the cabin: hours, live feed, prices, Norgespris
+  power/              power at home and the cabin: hours, live power, meter readings, prices, Norgespris
   elvia/              the home's hourly use from Elvia
-  han/                decodes the home meter's HAN frames
-  tibber/             the cabin's live feed and hourly use from Tibber
+  han/                decodes the meters' HAN frames
   spotpris/           spot prices from hvakosterstrommen.no
   sun/                sunrise/sunset
   view/               turns data into what the templates print

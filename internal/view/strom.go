@@ -52,14 +52,14 @@ func BuildStrom(d power.Details, place power.Place, now time.Time) Strom {
 	return s
 }
 
-// todayRow: today's net consumption and cost, and the consumption hour by
+// todayRow: today's consumption (imported) and cost, and the consumption hour by
 // hour.
 func todayRow(d power.Details, now time.Time) Row {
 	r := Row{Label: "I dag", Value: KWh(d.AccumulatedConsumption), Details: []string{Kr(d.AccumulatedCost)}}
 	if d.AccumulatedProduction > 0 {
 		r.Details = append(r.Details, "sol "+KWh(d.AccumulatedProduction))
 	}
-	// Keyed by Unix time: Tibber's times carry their own zone, and equal
+	// Keyed by Unix time: the sources' times carry their own zones, and equal
 	// instants in different zones are different map keys.
 	used := map[int64]float64{}
 	for _, h := range d.Hours {
@@ -79,9 +79,14 @@ func todayRow(d power.Details, now time.Time) Row {
 
 // monthRow: the month's consumption, its share of the quota, the pace
 // against it, and the cost, with the consumption added up day by day
-// against a straight-line use of the quota.
+// against a straight-line use of the quota. Just the label until the month
+// is known from its start.
 func monthRow(d power.Details, now time.Time) Row {
-	r := Row{Label: Capitalize(months[now.Month()-1]), Value: KWh(d.MonthlyConsumption)}
+	r := Row{Label: Capitalize(months[now.Month()-1])}
+	if !d.MonthKnown {
+		return r
+	}
+	r.Value = KWh(d.MonthlyConsumption)
 	if d.Cap > 0 {
 		r.Details = append(r.Details,
 			Pct(d.MonthlyConsumption/d.Cap*100)+" av kvoten",

@@ -12,7 +12,7 @@ type Mode string
 
 const (
 	Oversikt Mode = "oversikt" // the Natt layout
-	Strom    Mode = "strom"    // Tibber in detail
+	Strom    Mode = "strom"    // power in detail
 	Kalender Mode = "kalender" // the next two weeks in detail
 	Vaer     Mode = "vaer"     // the weather in detail
 	Uke      Mode = "uke"      // the week ahead, in Claude's words

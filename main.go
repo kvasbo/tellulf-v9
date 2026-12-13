@@ -29,7 +29,6 @@ import (
 	"github.com/kvasbo/tellulf-v9/internal/smarthouse"
 	"github.com/kvasbo/tellulf-v9/internal/spond"
 	"github.com/kvasbo/tellulf-v9/internal/spotpris"
-	"github.com/kvasbo/tellulf-v9/internal/tibber"
 	"github.com/kvasbo/tellulf-v9/internal/weather"
 	"github.com/kvasbo/tellulf-v9/internal/web"
 )
@@ -83,21 +82,17 @@ func run() error {
 		wg.Go(func() { s.Run(ctx) })
 	}
 
-	if cfg, err := powerConfig(); err != nil {
-		slog.Warn("power disabled", "reason", err)
-	} else {
-		p := power.New(cfg)
-		src.Power = p
-		wg.Go(func() { p.Run(ctx) })
-	}
+	p := power.New(powerConfig())
+	src.Power = p
+	wg.Go(func() { p.Run(ctx) })
 
 	if host := os.Getenv("MQTT_HOST"); host == "" {
-		slog.Warn("sensors disabled", "reason", "MQTT_HOST is not set")
+		slog.Warn("sensors and live power disabled", "reason", "MQTT_HOST is not set")
 	} else {
 		sh := smarthouse.New()
-		if src.Power != nil {
-			sh.OnHAN(src.Power.HAN) // the home's live power, from the Tibber Pulse
-		}
+		// The live power and the meter readings, from the Tibber Pulses.
+		sh.OnHAN(smarthouse.HANHome, func(b []byte) { p.HAN(power.Home, b) })
+		sh.OnHAN(smarthouse.HANCabin, func(b []byte) { p.HAN(power.Cabin, b) })
 		if err := sh.Connect(smarthouse.Config{Host: host, User: os.Getenv("MQTT_USER"), Password: os.Getenv("MQTT_PASS")}); err != nil {
 			return err
 		}
@@ -226,24 +221,21 @@ func newCalendar(ctx context.Context) (*calendar.Calendar, error) {
 	return calendar.New(ctx, cfg, key)
 }
 
-// powerConfig: Elvia for the home, Tibber for the cabin, and spot prices
-// (no key) for both. Power is on when either place is configured.
-func powerConfig() (power.Config, error) {
-	var cfg power.Config
+// powerConfig: Elvia for the home's hours, and spot prices (no key) for both
+// places. The rest comes from the HAN readers over MQTT, and the meter
+// readings are kept in the state directory.
+func powerConfig() power.Config {
+	cfg := power.Config{
+		Prices:   spotpris.New("NO1"), // home and cabin are both in NO1
+		StateDir: os.Getenv("TELLULF_STATE_DIR"),
+	}
 	if token := os.Getenv("ELVIA_TOKEN"); token != "" {
 		cfg.Elvia = elvia.New(token)
+	} else {
+		slog.Warn("the home's hours from Elvia disabled", "reason", "ELVIA_TOKEN is not set")
 	}
-	if key, id := os.Getenv("TIBBER_KEY"), os.Getenv("TIBBER_ID_CABIN"); key != "" && id != "" {
-		cfg.Tibber = tibber.NewClient(key, id)
+	if cfg.StateDir == "" {
+		slog.Warn("the meter readings won't survive a restart", "reason", "TELLULF_STATE_DIR is not set")
 	}
-	switch {
-	case cfg.Elvia == nil && cfg.Tibber == nil:
-		return cfg, errors.New("neither ELVIA_TOKEN nor TIBBER_KEY and TIBBER_ID_CABIN are set")
-	case cfg.Elvia == nil:
-		slog.Warn("power at home disabled", "reason", "ELVIA_TOKEN is not set")
-	case cfg.Tibber == nil:
-		slog.Warn("power at the cabin disabled", "reason", "TIBBER_KEY and TIBBER_ID_CABIN must both be set")
-	}
-	cfg.Prices = spotpris.New("NO1") // home and cabin are both in NO1
-	return cfg, nil
+	return cfg
 }

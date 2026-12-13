@@ -16,14 +16,12 @@ services:
       - MQTT_USER=${MQTT_USER}
       - MQTT_PASS=${MQTT_PASS}
       - ELVIA_TOKEN=${ELVIA_TOKEN:-}
-      - TIBBER_KEY=${TIBBER_KEY}
-      - TIBBER_ID_CABIN=${TIBBER_ID_CABIN}
       - TELLULF_MODE_TIMEOUT=${TELLULF_MODE_TIMEOUT:-}
       - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
       - TELLULF_CLAUDE_MODEL=${TELLULF_CLAUDE_MODEL:-}
       - SPOND_EMAIL=${SPOND_EMAIL:-}
       - SPOND_PASSWORD=${SPOND_PASSWORD:-}
-      # Claude's texts survive restarts here.
+      # Claude's texts and the meter readings survive restarts here.
       - TELLULF_STATE_DIR=/data
     volumes:
       - tellulf-data:/data

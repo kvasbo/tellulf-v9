@@ -8,41 +8,20 @@ import (
 	"github.com/kvasbo/tellulf-v9/internal/tz"
 )
 
-// liveHours turns the live feed's running total into hourly consumption:
+// liveHours turns the HAN reader's running total into hourly consumption:
 // it marks the total at every hour boundary it sees. The history has
-// today's hours too, but an hour or two late; these fill the gap.
+// today's hours too, but an hour or so late; these fill the gap.
 type liveHours struct {
 	marks   map[time.Time]float64 // hour start → today's total then, kWh
 	last    time.Time             // the latest measurement
 	lastAcc float64               // and today's total in it
 }
 
-// markGap: a boundary is only marked when the measurement before it is this
-// close. After a longer gap in the feed the total at the boundary is
-// unknown, and using an older one would pile earlier hours onto this one.
-const markGap = time.Minute
-
-// add records a measurement of today's total consumption (kWh since
-// midnight) taken at now.
-func (l *liveHours) add(now time.Time, acc float64) {
-	hour := now.Truncate(time.Hour) // Oslo's offset is whole hours
-	if !tz.SameDay(l.last, now) {
-		l.marks = map[time.Time]float64{}
-	}
-	if !l.last.IsZero() && l.last.Before(hour) && hour.Sub(l.last) < markGap {
-		start := l.lastAcc
-		if !tz.SameDay(l.last, now) {
-			start = 0 // the total starts over at midnight
-		}
-		l.marks[hour] = start
-	}
-	l.last, l.lastAcc = now, acc
-}
-
-// addCounter is add for a total that doesn't grow across gaps in the
-// readings (the HAN reader's, which only counts between close readings):
-// every hour it enters is marked, also after a gap, and the hour of the
-// day's first reading from that reading on.
+// addCounter records today's total (kWh since the day's first reading)
+// taken at now. The total doesn't grow across gaps in the readings (the
+// reader only counts between close ones), so every hour it enters is
+// marked, also after a gap, and the hour of the day's first reading from
+// that reading on.
 func (l *liveHours) addCounter(now time.Time, acc float64) {
 	if !tz.SameDay(l.last, now) {
 		l.marks, l.lastAcc = map[time.Time]float64{}, acc
@@ -76,15 +55,25 @@ func (l *liveHours) hours(now time.Time) []Usage {
 
 // mergeHours combines today's hours from the history with those measured
 // live. The history wins where both have an hour; hours from another day
-// are dropped. Hours are matched by Unix time, since the sources' times
-// carry their own zones.
+// are dropped.
 func mergeHours(history, live []Usage, now time.Time) []Usage {
+	var out []Usage
+	for _, u := range union(live, history) {
+		if tz.SameDay(u.Start, now) {
+			out = append(out, u)
+		}
+	}
+	return out
+}
+
+// union combines lists of hours, in order; a later list wins where two
+// have an hour. Hours are matched by Unix time, since the sources' times
+// carry their own zones.
+func union(lists ...[]Usage) []Usage {
 	byHour := map[int64]float64{}
-	for _, list := range [][]Usage{live, history} {
+	for _, list := range lists {
 		for _, u := range list {
-			if tz.SameDay(u.Start, now) {
-				byHour[u.Start.Unix()] = u.Consumption
-			}
+			byHour[u.Start.Unix()] = u.Consumption
 		}
 	}
 	out := make([]Usage, 0, len(byHour))

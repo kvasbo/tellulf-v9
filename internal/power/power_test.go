@@ -6,11 +6,8 @@ import (
 	"time"
 
 	"github.com/kvasbo/tellulf-v9/internal/spotpris"
-	"github.com/kvasbo/tellulf-v9/internal/tibber"
 	"github.com/kvasbo/tellulf-v9/internal/tz"
 )
-
-func ptr(f float64) *float64 { return &f }
 
 func near(a, b float64) bool { return math.Abs(a-b) < 1e-9 }
 
@@ -117,34 +114,6 @@ func TestDataFromHoursWithoutLive(t *testing.T) {
 	}
 }
 
-// A current Tibber feed gives today's total; its cost splits at the cap with
-// the price now.
-func TestDataUsesLiveWhenCurrent(t *testing.T) {
-	p := testPower()
-	p.norgespris.CabinCap = 100
-	now := nov(26, 13, 40)
-	p.storeHours(Cabin, append(hourly(nov(25, 0, 0), 24, 4), hourly(nov(26, 0, 0), 13, 1)...), now)
-	pricesFor(p, nov(25, 0, 0), nov(26, 0, 0), 2)
-	p.measure(Cabin, tibber.Measurement{Power: 800, AccumulatedConsumption: 15}, now.Add(-2*time.Minute))
-
-	d := p.Data(Cabin, now)
-	if !d.IsLive(now) || !near(d.AccumulatedConsumption, 15) || !d.TodayUntil.IsZero() {
-		t.Errorf("today: live %v, %v kWh until %v", d.IsLive(now), d.AccumulatedConsumption, d.TodayUntil)
-	}
-	want := 4*0.5 + 11*2.0
-	if !near(d.AccumulatedCost, want) || !near(d.MonthlyConsumption, 111) {
-		t.Errorf("cost %v (want %v), month %v", d.AccumulatedCost, want, d.MonthlyConsumption)
-	}
-	if !near(d.MonthlyCost, 96*0.5+want) {
-		t.Errorf("month's cost %v", d.MonthlyCost)
-	}
-
-	// Eleven minutes later the feed counts as gone, and the hours take over.
-	if d := p.Data(Cabin, now.Add(11*time.Minute)); d.IsLive(now.Add(11*time.Minute)) || !near(d.AccumulatedConsumption, 13) {
-		t.Errorf("stale: %v kWh", d.AccumulatedConsumption)
-	}
-}
-
 // After midnight on the 1st, last month's hours and prices don't count, and
 // the month isn't known until this month's first fetch.
 func TestDataIgnoresLastMonth(t *testing.T) {
@@ -205,22 +174,21 @@ func TestWantedDays(t *testing.T) {
 	}
 }
 
-// Details has the history's hours today, filled in by the feed's, the days
-// before today, and today's and tomorrow's prices.
+// Details has the history's hours today, filled in by the HAN reader's, the
+// days before today, and today's and tomorrow's prices.
 func TestDetailsMergesHistoryAndLive(t *testing.T) {
 	p := testPower()
-	now := nov(26, 11, 30)
-	p.storeHours(Cabin, append(hourly(nov(25, 0, 0), 24, 1), hourly(nov(26, 0, 0), 9, 0.5)...), now)
+	now := nov(26, 11, 29)
+	p.storeHours(Home, append(hourly(nov(25, 0, 0), 24, 1), hourly(nov(26, 0, 0), 9, 0.5)...), now)
 	pricesFor(p, nov(20, 0, 0), nov(27, 0, 0), 1)
-	for _, m := range []struct {
-		at  time.Time
-		acc float64
-	}{{nov(26, 8, 59).Add(30 * time.Second), 4}, {nov(26, 9, 0), 4.5}, {nov(26, 9, 59).Add(30 * time.Second), 5}, {nov(26, 10, 0), 5.1}, {nov(26, 10, 59).Add(30 * time.Second), 6}, {nov(26, 11, 0), 6.2}, {nov(26, 11, 29), 7}} {
-		p.measure(Cabin, tibber.Measurement{AccumulatedConsumption: m.acc}, m.at)
+	for at := nov(26, 8, 59).Add(30 * time.Second); !at.After(now); at = at.Add(30 * time.Second) {
+		p.han(Home, list1, at)
 	}
 
-	d := p.Details(Cabin, now)
-	if len(d.Hours) != 12 || !near(d.Hours[9].Consumption, 1) || !near(d.Hours[11].Consumption, 1) {
+	d := p.Details(Home, now)
+	// Hour 11 runs from the last reading before it (10:59:30) to now.
+	hour := list1Watts / 1000
+	if len(d.Hours) != 12 || d.Hours[8].Consumption != 0.5 || !near(d.Hours[9].Consumption, hour) || !near(d.Hours[11].Consumption, hour*29.5/60) {
 		t.Errorf("hours %+v", d.Hours)
 	}
 	if len(d.Days) != 1 || d.Days[0].Consumption != 24 {
@@ -229,31 +197,7 @@ func TestDetailsMergesHistoryAndLive(t *testing.T) {
 	if len(d.Prices) != 48 || !d.Prices[0].Start.Equal(nov(26, 0, 0)) {
 		t.Errorf("%d prices from %v", len(d.Prices), d.Prices[0].Start)
 	}
-	if d.Norgespris != 0.5 || !near(d.AccumulatedConsumption, 7) {
-		t.Errorf("got %+v", d.PowerData)
-	}
-}
-
-func TestMeasureNetsProduction(t *testing.T) {
-	p := testPower()
-	now := nov(26, 12, 0)
-	p.measure(Cabin, tibber.Measurement{AccumulatedConsumption: 4, AccumulatedProduction: 1.5, MaxPowerProduction: ptr(900)}, now)
-	d := p.Data(Cabin, now)
-	if d.AccumulatedProduction != 1.5 || d.AccumulatedConsumption != 2.5 || d.MaxPowerProduction != 900 {
-		t.Errorf("got %+v", d)
-	}
-}
-
-func TestCabinShowsProductionAsNegativePower(t *testing.T) {
-	p := testPower()
-	now := nov(26, 12, 0)
-	p.measure(Cabin, tibber.Measurement{Power: 0, PowerProduction: ptr(1500)}, now)
-	if got := p.Data(Cabin, now).CurrentPower; got != -1500 {
-		t.Errorf("got %v, want -1500", got)
-	}
-	// A frame without production keeps using the last known value.
-	p.measure(Cabin, tibber.Measurement{Power: 0}, now)
-	if got := p.Data(Cabin, now).CurrentPower; got != -1500 {
-		t.Errorf("got %v, want -1500", got)
+	if want := 9*0.5 + hour*(2+29.5/60); d.Norgespris != 0.5 || !near(d.AccumulatedConsumption, want) {
+		t.Errorf("got %+v, want %v kWh today", d.PowerData, want)
 	}
 }

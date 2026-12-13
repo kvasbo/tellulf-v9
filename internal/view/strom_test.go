@@ -27,6 +27,7 @@ func stromDetails() power.Details {
 			MonthlyCost:            1172.5,
 			CurrentPrice:           0.571,
 			Cap:                    5000,
+			MonthKnown:             true,
 		},
 		Norgespris: 0.5,
 	}
@@ -128,7 +129,7 @@ func TestTodayChart(t *testing.T) {
 	}
 }
 
-// Tibber's times carry their own zone ("+01:00"); the same instant in
+// A source's times carry their own zone ("+01:00"); the same instant in
 // another zone is still the same hour.
 func TestChartsMatchHoursAcrossZones(t *testing.T) {
 	d := stromDetails()

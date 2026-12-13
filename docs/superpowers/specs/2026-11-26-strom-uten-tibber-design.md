@@ -221,11 +221,40 @@ Design:
 - **I dag hjemme** med live: summen av timene, der Elvia vinner der den har
   timen og HAN fyller resten (`mergeHours`). Ikke HAN-summen alene: den
   kjenner bare tiden siden oppstart. Snittet er i dag delt på tiden siden
-  midnatt. Hytta er som før (Tibbers egen dagssum).
+  midnatt. Hytta er som før (Tibbers egen dagssum; se under for hytta på HAN).
 - Målerstanden brukes ikke ennå: integrasjonen er nær nok for timene Elvia
-  ikke har, og Elvia retter dem innen en time.
+  ikke har, og Elvia retter dem innen en time. (Brukes nå, se under.)
 - Faller Pulsen ut, er live borte etter 10 minutter, og hjemme viser timene
   fra Elvia som før.
+
+### Hytta på HAN (2026-12-13)
+
+Pulsen på hytta sender nå til `hytta/tibber/pulse` på samme broker, også en
+Aidon (`AIDON_V0001`, samme lister som hjemme). Tibber er ute av koden.
+
+- **Samme vei for begge steder:** `power.HAN(place, payload)`, én `meter`
+  per sted. Forbruket i dag er import alene, eksport telles for seg som
+  produksjon (sol): `CurrentPower` er inn minus ut, og negativ når hytta
+  produserer.
+- **Lede har ikke noe API**, så hytta har ingen historikk utenom måleren. Den
+  timevise rammen (xx:00:10) har importregisteret (1.0.1.8.0.255, Wh), og det
+  lagres som en avlesning ved timens start. Timen mellom to avlesninger er
+  differansen, eksakt. Over et hull fordeles differansen likt på timene i
+  hullet: summen stemmer, formen ikke.
+- **Avlesningene lagres** i `power.json` i `TELLULF_STATE_DIR` etter hver nye
+  (én i timen per sted) og leses ved oppstart. Det som beholdes er siste
+  avlesning ved eller før månedens start og alle etter.
+- **Måneden er kjent** når det fins en avlesning ved eller før månedens start
+  og en ved eller etter den (ellers ville en Puls som døde før månedsskiftet
+  gi en måned med 0 kWh). Til den er kjent vises ikke månedens tall eller
+  prisen som avhenger av dem, bare effekten nå og i dag: første måned etter
+  at dette tas i bruk er derfor blank for hytta.
+- Avlesningens time er mottakstiden **avrundet** til nærmeste time, så en
+  klokke litt bak målerens ikke legger den i timen før.
+- **Hjemme** brukes registrene også: historikken er Elvias timer der den har
+  dem og registrenes ellers, så timen Elvia mangler blir eksakt én time
+  etter. Den integrerte summen fyller bare timen som pågår, og timer etter en
+  omstart.
 
 ## Overlatt til den som bygger
 

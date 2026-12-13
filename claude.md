@@ -128,9 +128,9 @@ Go server (`main.go`), rendered HTML pushed to the browser over SSE.
   30 seconds until it answers: a reload while it is away would leave an error page, with no
   script to recover. Test it by mocking `Date.now` and `fetch` in the page.
 - Live power numbers are hidden (`PowerData.IsLive`) when the last measurement is over 10
-  minutes old or from yesterday: a dead feed's reading must not pass for now. Today's use
+  minutes old or from yesterday: a dead reader's numbers must not pass for now. Today's use
   then comes from the known hours, marked "til kl. 13"; the month, the price and the charts
-  stay. At home the live feed is the HAN reader; without it, it always looks so.
+  stay. The live numbers are the HAN readers'; without MQTT it always looks so.
 
 ## Packages
 
@@ -142,13 +142,11 @@ Go server (`main.go`), rendered HTML pushed to the browser over SSE.
 - `internal/smarthouse` — MQTT sensor readings, the mode and the HAN frames (paho)
 - `internal/mode` — the pages and their paths, and parsing the MQTT payload
 - `internal/power` — puts power together for the home and the cabin: the month's hours,
-  the live feed, prices, Norgespris maths. Keeps raw data; `Data`/`Details(place, now)`
-  work the numbers out when read. Design notes:
+  the live power and meter readings, prices, Norgespris maths. Keeps raw data;
+  `Data`/`Details(place, now)` work the numbers out when read. Design notes:
   `docs/superpowers/specs/2026-11-26-strom-uten-tibber-design.md`.
 - `internal/elvia` — the home's hourly consumption from Elvia
-- `internal/han` — decodes the home meter's HAN frames (HDLC + DLMS, Aidon's layout)
-- `internal/tibber` — the cabin's live feed (own graphql-transport-ws client on
-  coder/websocket) and hourly consumption
+- `internal/han` — decodes the meters' HAN frames (HDLC + DLMS, Aidon's layout)
 - `internal/spotpris` — spot prices from hvakosterstrommen.no
 - `internal/sun` — NOAA sunrise/sunset, shown in the I DAG header and on the weather page
 - `internal/buildinfo` — build time, set by the CI build via `-ldflags -X` (shown as "dev" otherwise)
@@ -184,20 +182,8 @@ Go server (`main.go`), rendered HTML pushed to the browser over SSE.
   `/api/v1/prices/2026/11-26_NO1.json`, without VAT (×1.25). 404 until published (tomorrow's
   around 13:00, then asked for at most every 15 minutes). Every day of the month is fetched
   once, to price its hours; quarter hours would be averaged to hours (`spotpris`).
-- **Tibber** (the cabin only): live feed and hourly consumption. Reference:
-  https://developer.tibber.com/docs/reference
-  - Max two open websockets per token. Feeds reconnect with jittered
-    exponential backoff, wait 1–60s after "1001 Going away", and check
-    `realTimeConsumptionEnabled` before reconnecting. On a rejected token they stop until a
-    restart, and don't retry on a timer: Tibber's docs say the client "must not retry with
-    same token". A stopped feed just leaves the power blank.
-  - Monthly consumption: once an hour, and after a failure again with the jittered backoff
-    Tibber requires (`monthlyPace`), so a failed midnight fetch isn't left for an hour. A
-    rejected token waits for the next hour.
-  - Today's hourly consumption: the consumption history lags an hour or two, so the live
-    feed marks the running total at each hour boundary to fill in (`history.go`). Match
-    hours by Unix time: Tibber's times carry their own zone, so equal `time.Time`s differ
-    as map keys.
+  Match hours by Unix time: the sources' times carry their own zone, so equal
+  `time.Time`s differ as map keys.
 - **yr.no**: Weather forecasts (MET Norway API). Follows MET's terms: no request before
   `Expires`, and `If-Modified-Since` so an unchanged forecast is a 304. The stored forecast
   can lag, so `HourlyForecasts` drops hours that have passed.
@@ -206,12 +192,17 @@ Go server (`main.go`), rendered HTML pushed to the browser over SSE.
 - **Claude** (Anthropic API): today's sentence, short titles, the week. Calendar data is
   sent to it. Without `ANTHROPIC_API_KEY` it is off.
 - **MQTT**: Sensor data (temperature, humidity, pressure) and the mode (`tellulf/mode`).
-  The home's Tibber Pulse publishes the meter's HAN frames to `pulse/ams` (one raw HDLC frame
-  per message: power every 2.5 s, phases every 10 s, the meter reading every hour) and its own
-  status as JSON on the same topic. `power.HAN` takes the power now and counts the energy
-  between readings for the hours Elvia doesn't have yet; Elvia's hours win where both have
-  one. The Pulse no longer sends to Tibber. A `go run` binary on macOS may be refused the
-  local network ("no route to host") where `nc` and Ruby get through.
+  A Tibber Pulse at each place publishes its meter's HAN frames, home to `pulse/ams` and the
+  cabin to `hytta/tibber/pulse` (both Aidon; one raw HDLC frame per message: power every
+  2.5 s, phases every 10 s, the meter registers every hour) and its own status as JSON on the
+  same topic. Neither sends to Tibber any more. `power.HAN` takes the power now (import
+  minus export; the cabin has solar panels) and counts the energy between readings. The
+  hourly import register gives the hours between two readings exactly (spread evenly across
+  a gap); they are saved to `power.json` in `TELLULF_STATE_DIR`, since the cabin has no
+  other history: its month is known once there is a reading from the month's start. Today's
+  hours: Elvia's (home only) win, then the registers', then the counted energy. A `go run`
+  binary on macOS may be refused the local network ("no route to host") where `nc` and Ruby
+  get through; the broker is also at mosquitto.halibut-fir.ts.net over Tailscale.
   Don't develop against the real broker: a mode message there switches the real screen.
 
 ## Norgespris
@@ -226,7 +217,7 @@ Go server (`main.go`), rendered HTML pushed to the browser over SSE.
 
 CAL_ID_AUDUN, CAL_ID_BARNEUKER, CAL_ID_BURSDAG, CAL_ID_FELLES, CAL_ID_KINDERGARDEN,
 CAL_ID_MIDDAG, ELVIA_TOKEN, EXPOSE_PORT, GOOGLE_KEY_B64, MQTT_HOST, MQTT_PASS, MQTT_USER,
-TIBBER_ID_CABIN, TIBBER_KEY, TELLULF_DEV, TELLULF_DEBUG,
+TELLULF_DEV, TELLULF_DEBUG,
 TELLULF_MODE_TIMEOUT, ANTHROPIC_API_KEY, TELLULF_CLAUDE_MODEL, TELLULF_STATE_DIR,
 SPOND_EMAIL and SPOND_PASSWORD (optional)
 

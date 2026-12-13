@@ -90,6 +90,9 @@ func BuildPower(d power.PowerData, place power.Place, now time.Time) Power {
 		// every tick (which would defeat the SSE dedup).
 		p.Power = KW(d.CurrentPower)
 	}
+	if !d.MonthKnown {
+		return p // a month counted only in part would pass for all of it, and so would its price
+	}
 	p.Usage = KWh(d.MonthlyConsumption)
 	if d.Cap > 0 {
 		p.Usage += " · " + Pct(d.MonthlyConsumption/quotaSoFar(d.Cap, now)*100)

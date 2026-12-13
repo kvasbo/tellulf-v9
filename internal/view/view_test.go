@@ -51,7 +51,7 @@ func TestBuildTrainsNoneReachable(t *testing.T) {
 // quota the month so far gives (on 15 October at 10, 346 of 745 hours: 2322
 // of 5000 kWh), and no price: every kWh costs the same fixed Norgespris.
 func TestBuildPowerUnderCap(t *testing.T) {
-	d := power.PowerData{Timestamp: ten, EffectivePrice: 0.5, MonthlyConsumption: 2345, Cap: 5000}
+	d := power.PowerData{MonthKnown: true, Timestamp: ten, EffectivePrice: 0.5, MonthlyConsumption: 2345, Cap: 5000}
 	want := Power{Label: "Strøm hjemme", HasData: true, Power: "0,0 kW", Usage: "2345 kWh · 101 %"}
 	if got := BuildPower(d, power.Home, ten); got != want {
 		t.Errorf("got %+v, want %+v", got, want)
@@ -65,7 +65,7 @@ func TestBuildPowerUnderCap(t *testing.T) {
 // Once the quota is used up, kWh cost spot price again, so the price shows.
 func TestBuildPowerAtAndOverCap(t *testing.T) {
 	for kWh, usage := range map[float64]string{1000: "1000 kWh · 215 %", 1234: "1234 kWh · 266 %"} {
-		d := power.PowerData{Timestamp: ten, EffectivePrice: 1.234, MonthlyConsumption: kWh, Cap: 1000}
+		d := power.PowerData{MonthKnown: true, Timestamp: ten, EffectivePrice: 1.234, MonthlyConsumption: kWh, Cap: 1000}
 		p := BuildPower(d, power.Cabin, ten)
 		if p.Label != "Hytta" || p.Usage != usage || p.Price != "1,23 kr" {
 			t.Errorf("%v kWh: got %+v", kWh, p)
@@ -75,7 +75,7 @@ func TestBuildPowerAtAndOverCap(t *testing.T) {
 
 // Without a cap there is no quota share, and the price always matters.
 func TestBuildPowerWithoutCap(t *testing.T) {
-	d := power.PowerData{Timestamp: ten, CurrentPrice: 0.22, MonthlyConsumption: 812.4}
+	d := power.PowerData{MonthKnown: true, Timestamp: ten, CurrentPrice: 0.22, MonthlyConsumption: 812.4}
 	p := BuildPower(d, power.Cabin, ten)
 	if p.Usage != "812 kWh" || p.Price != "0,22 kr" {
 		t.Errorf("got %+v", p)
@@ -86,5 +86,20 @@ func TestBuildPowerNoData(t *testing.T) {
 	want := Power{Label: "Strøm hjemme"}
 	if got := BuildPower(power.PowerData{}, power.Home, ten); got != want {
 		t.Errorf("got %+v, want %+v", got, want)
+	}
+}
+
+// A month counted only in part (the cabin's first month on its meter
+// readings) isn't shown, nor the price that depends on it: just the power.
+func TestBuildPowerMonthNotKnown(t *testing.T) {
+	d := power.PowerData{Timestamp: ten, CurrentPower: 1200, EffectivePrice: 1.234, MonthlyConsumption: 1234, Cap: 1000}
+	want := Power{Label: "Hytta", HasData: true, Power: KW(1200)}
+	if got := BuildPower(d, power.Cabin, ten); got != want {
+		t.Errorf("got %+v, want %+v", got, want)
+	}
+	s := stromDetails()
+	s.MonthKnown = false
+	if row := BuildStrom(s, power.Cabin, oslo(27, 11, 30)).Rows[1]; row.Value != "" || row.Details != nil || row.Chart != nil {
+		t.Errorf("month row %+v", row)
 	}
 }
