@@ -203,7 +203,7 @@ Go server (`main.go`), rendered HTML pushed to the browser over SSE.
   hours: Elvia's (home only) win, then the registers', then the counted energy. A `go run`
   binary on macOS may be refused the local network ("no route to host") where `nc` and Ruby
   get through; the broker is also at mosquitto.halibut-fir.ts.net over Tailscale.
-  Don't develop against the real broker: a mode message there switches the real screen.
+  Developing against the real broker is fine.
 
 ## Norgespris
 
