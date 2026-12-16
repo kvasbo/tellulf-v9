@@ -35,6 +35,15 @@ func TestIsVisible(t *testing.T) {
 		{"tentative invitation", invitation("tentative", false), true},
 		{"declined invitation", invitation("declined", false), false},
 		{"unanswered invitation", invitation("needsAction", false), false},
+		{"private event", &gcal.Event{Summary: "Egen", Visibility: "private"}, false},
+		{"confidential event", &gcal.Event{Summary: "Egen", Visibility: "confidential"}, false},
+		{"public event", &gcal.Event{Summary: "Egen", Visibility: "public"}, true},
+		{"default visibility", &gcal.Event{Summary: "Egen", Visibility: "default"}, true},
+		{"private, organized by me", func() *gcal.Event {
+			e := invitation("accepted", true)
+			e.Visibility = "private"
+			return e
+		}(), false},
 	}
 	for _, c := range cases {
 		if got := isVisible(c.event); got != c.want {

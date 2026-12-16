@@ -236,11 +236,15 @@ func googleFetcher(svc *gcal.Service, timeout time.Duration) fetchFunc {
 	}
 }
 
-// isVisible: events this calendar organized always show. Invitations from
-// others only show once accepted or tentatively accepted, so declined and
-// unanswered ones are hidden. Google marks the calendar's own entries with
-// Self.
+// isVisible: events marked private in Google Calendar never show (nor reach
+// Claude). Otherwise, events this calendar organized always show. Invitations
+// from others only show once accepted or tentatively accepted, so declined
+// and unanswered ones are hidden. Google marks the calendar's own entries
+// with Self.
 func isVisible(e *gcal.Event) bool {
+	if e.Visibility == "private" || e.Visibility == "confidential" {
+		return false
+	}
 	if e.Organizer != nil && e.Organizer.Self {
 		return true
 	}

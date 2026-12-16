@@ -187,7 +187,9 @@ Go server (`main.go`), rendered HTML pushed to the browser over SSE.
 - **yr.no**: Weather forecasts (MET Norway API). Follows MET's terms: no request before
   `Expires`, and `If-Modified-Since` so an unchanged forecast is a 304. The stored forecast
   can lag, so `HourlyForecasts` drops hours that have passed.
-- **Google Calendar**: Events, birthdays, dinners, barneuker, kindergarten days
+- **Google Calendar**: Events, birthdays, dinners, barneuker, kindergarten days. Events marked
+  private in Google Calendar are dropped at the fetch (`isVisible`), in every calendar, so they
+  are neither shown nor sent to Claude.
 - **Entur**: Train departures (RUT Line 1, Slemdal station)
 - **Claude** (Anthropic API): today's sentence, short titles, the week. Calendar data is
   sent to it. Without `ANTHROPIC_API_KEY` it is off.
