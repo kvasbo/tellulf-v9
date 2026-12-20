@@ -3,14 +3,15 @@
 # ~/tellulf-kiosk, where File Sharing shows it: the app and its log. It runs as a LaunchAgent,
 # so it starts at login and again if it crashes, but stays quit after Cmd-Q. Safe to run again.
 #
-#   ./install.sh [url]    the page to show; default http://tellulf.halibut-fir.ts.net:3000/
+#   ./install.sh [url]    writes the page to show to ~/tellulf-kiosk/url.txt; without one, the
+#                         file is left as it is, and no file means the app's defaultURL
 set -euo pipefail
 
 LABEL=io.github.kvasbo.tellulf-kiosk
 DIR=$HOME/tellulf-kiosk
 AGENTS=$HOME/Library/LaunchAgents
 DOMAIN=gui/$(id -u)
-URL=${1:-http://tellulf.halibut-fir.ts.net:3000/}
+URL=${1:-}
 
 if [ "$(id -u)" = 0 ]; then
 	echo "install.sh: run me as yourself, not with sudo" >&2
@@ -30,6 +31,9 @@ rm -rf "$DIR/Tellulf.app"
 cp -R Tellulf.app "$DIR/"
 # Copied over the network it may be marked as downloaded, and Gatekeeper would stop it.
 xattr -dr com.apple.quarantine "$DIR/Tellulf.app" 2>/dev/null || true
+if [ -n "$URL" ]; then
+	echo "$URL" >"$DIR/url.txt"
+fi
 
 cat >"$AGENTS/$LABEL.plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
@@ -41,7 +45,6 @@ cat >"$AGENTS/$LABEL.plist" <<EOF
 	<key>ProgramArguments</key>
 	<array>
 		<string>$DIR/Tellulf.app/Contents/MacOS/Tellulf</string>
-		<string>$URL</string>
 	</array>
 	<key>RunAtLoad</key>
 	<true/>
@@ -65,8 +68,9 @@ launchctl bootstrap "$DOMAIN" "$AGENTS/$LABEL.plist"
 
 cat <<EOF
 
-Tellulf shows $URL. Now:
+Tellulf is running. Now:
 
   tail -f ~/tellulf-kiosk/tellulf-kiosk.log            to watch it
+  open ~/tellulf-kiosk/url.txt                         to change the address (then restart it)
   launchctl kickstart gui/\$(id -u)/$LABEL   to start it again after Cmd-Q
 EOF

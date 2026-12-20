@@ -3,12 +3,17 @@
 // on. The page reloads itself when the server restarts (client.js); this app only covers
 // what the page can't: a first load that fails, and a web process that dies.
 //
-//   Tellulf <url>
+// The address is in the file `url.txt` beside Tellulf.app (~/tellulf-kiosk/url.txt when installed),
+// so the app shows the same page from Finder and from launchd. Without the file it shows
+// defaultURL, as it does when the file holds no address. A changed address takes effect at
+// the next start.
 //
 // Build with build.sh, install with install.sh. Cmd-Q quits.
 
 import AppKit
 import WebKit
+
+let defaultURL = "http://tellulf.halibut-fir.ts.net:3000/"
 
 // As client.js's reloadWhenUp: how long to wait before trying the server again.
 let retryDelay: TimeInterval = 30
@@ -109,9 +114,14 @@ final class Kiosk: NSObject, NSApplicationDelegate, WKNavigationDelegate {
 	}
 }
 
-guard CommandLine.arguments.count == 2, let url = URL(string: CommandLine.arguments[1]), url.scheme != nil else {
-	log("usage: Tellulf <url>")
-	exit(2)
+let urlFile = Bundle.main.bundleURL.deletingLastPathComponent().appendingPathComponent("url.txt")
+let written = (try? String(contentsOf: urlFile, encoding: .utf8))?
+	.trimmingCharacters(in: .whitespacesAndNewlines)
+var url = URL(string: defaultURL)!
+if let written, let given = URL(string: written), given.scheme != nil {
+	url = given
+} else {
+	log("no address in \(urlFile.path); showing \(defaultURL)")
 }
 
 let app = NSApplication.shared

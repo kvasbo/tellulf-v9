@@ -26,8 +26,11 @@ Copy `kiosk/dist` to the kiosk (File Sharing works), then run there, as the kios
 ./install.sh
 ```
 
-or `./install.sh http://…/` for another address. Everything goes in `~/tellulf-kiosk`: the app
-and `tellulf-kiosk.log`. It runs as the LaunchAgent `io.github.kvasbo.tellulf-kiosk`, so it
+or `./install.sh http://…/` for another address than the app's default (`defaultURL` in
+`Tellulf.swift`). Everything goes in `~/tellulf-kiosk`: the app, `tellulf-kiosk.log`, and `url.txt`
+with the address if you gave one. The app reads `url.txt` beside itself at every start, from Finder
+too; edit it (over File Sharing works) and restart the app to show another page. Without the
+file, or with no address in it, it shows `defaultURL`. It runs as the LaunchAgent `io.github.kvasbo.tellulf-kiosk`, so it
 starts at login and again if it crashes. Cmd-Q quits it, and it stays quit until the next login
 or `launchctl kickstart gui/$(id -u)/io.github.kvasbo.tellulf-kiosk`. Running `install.sh`
 again replaces the app and restarts it.
