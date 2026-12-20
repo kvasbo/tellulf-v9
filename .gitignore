@@ -1,6 +1,7 @@
 # Built binary
 /tellulf
 /dist
+/kiosk/dist
 
 # OS
 .DS_Store

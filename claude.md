@@ -102,8 +102,9 @@ Go server (`main.go`), rendered HTML pushed to the browser over SSE.
 
 ## Gotchas
 
-- The kiosk runs the latest **Chrome** on macOS (M3 MacBook), but the pages are also opened in
-  Safari, so stick to APIs both have: no `Temporal` (Safari 27 lacks it). An exception at the top
+- The kiosk (an M3 MacBook) shows the pages in `kiosk/`, a small Swift app with a full-screen
+  WKWebView, so Safari's engine; they are also opened in Chrome, so stick to APIs both have: no
+  `Temporal` (Safari 27 lacks it). Its build and install are in `kiosk/README.md`. An exception at the top
   level of `client.js` stops the module before `connect`, leaving the page without live data or
   mode changes; the server logs it as `msg=client msg="error: ..."`.
 - `EventSource` only delivers named events that have a listener. `live.js` listens for
