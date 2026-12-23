@@ -5,8 +5,8 @@ import (
 	"github.com/kvasbo/tellulf-v9/internal/view"
 )
 
-// Calendar is the right column: today in full (sunrise and sunset in its
-// header, Claude's sentence under the dinner), the coming days on two lines each, and the faint corner line (bhg counter; b = built, s = started,
+// Calendar is the right column: today in full (sunrise, sunset and the
+// change in daylight in its header, Claude's sentence under the dinner), the coming days on two lines each, and the faint corner line (bhg counter; b = built, s = started,
 // l = page loaded, d = last data). client.js hides whole .day elements from
 // the bottom when .days overflows, and fills the two stamp spans after each
 // swap.
@@ -16,7 +16,12 @@ templ Calendar(c view.Calendar, sun view.Sun, st view.Stamps) {
 			<span class="label">I dag</span>
 			<span class="today-side">
 				if sun.Rise != "" {
-					<span class="label sun">Sol { sun.Rise } · { sun.Set }</span>
+					<span class="label sun">
+						Sol { sun.Rise } · { sun.Set }
+						if sun.Change != "" {
+							· { sun.Change }
+						}
+					</span>
 				}
 				@kidsDot(c.Today.Kids)
 			</span>

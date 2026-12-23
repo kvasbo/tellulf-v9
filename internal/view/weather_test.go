@@ -216,3 +216,21 @@ func TestBuildSun(t *testing.T) {
 		t.Errorf("got %+v", s)
 	}
 }
+
+// The change in daylight since yesterday is there every day, also around the
+// solstices, when it rounds to nothing.
+func TestBuildSunChange(t *testing.T) {
+	for _, c := range []struct {
+		month time.Month
+		day   int
+		want  string
+	}{
+		{time.October, 27, "−5" + nbsp + "min"},
+		{time.March, 21, "+5" + nbsp + "min"},
+		{time.December, 22, "±0" + nbsp + "min"},
+	} {
+		if got := BuildSun(time.Date(2026, c.month, c.day, 12, 0, 0, 0, tz.Oslo)).Change; got != c.want {
+			t.Errorf("%d %s: got %q, want %q", c.day, c.month, got, c.want)
+		}
+	}
+}

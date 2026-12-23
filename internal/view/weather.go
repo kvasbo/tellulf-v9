@@ -222,13 +222,33 @@ func columns(hours []weather.Hourly) []Column {
 	return out
 }
 
-// Sun is sunrise and sunset in Oslo, shown in the I DAG header.
-type Sun struct{ Rise, Set string }
+// Sun is sunrise and sunset in Oslo, and how much the daylight changed since
+// yesterday ("+3 min"), shown in the I DAG header.
+type Sun struct{ Rise, Set, Change string }
 
 func BuildSun(now time.Time) Sun {
 	rise, set, ok := sun.Times(now.In(tz.Oslo), osloLat, osloLon)
 	if !ok {
 		return Sun{}
 	}
-	return Sun{Rise: rise.Format("15:04"), Set: set.Format("15:04")}
+	s := Sun{Rise: rise.Format("15:04"), Set: set.Format("15:04")}
+	if diff, ok := daylightChange(now); ok {
+		s.Change = "±0" + nbsp + "min"
+		if diff != 0 {
+			s.Change = nb(fmt.Sprintf("%+d", diff)) + nbsp + "min"
+		}
+	}
+	return s
+}
+
+// daylightChange is how many minutes longer today is than yesterday in Oslo.
+// ok is false when the sun doesn't rise or set on either day.
+func daylightChange(now time.Time) (minutes int, ok bool) {
+	now = now.In(tz.Oslo)
+	rise, set, ok := sun.Times(now, osloLat, osloLon)
+	rise0, set0, ok0 := sun.Times(now.AddDate(0, 0, -1), osloLat, osloLon)
+	if !ok || !ok0 {
+		return 0, false
+	}
+	return int(tz.Round((set.Sub(rise) - set0.Sub(rise0)).Minutes())), true
 }

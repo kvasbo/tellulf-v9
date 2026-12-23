@@ -149,7 +149,7 @@ Go server (`main.go`), rendered HTML pushed to the browser over SSE.
 - `internal/elvia` — the home's hourly consumption from Elvia
 - `internal/han` — decodes the meters' HAN frames (HDLC + DLMS, Aidon's layout)
 - `internal/spotpris` — spot prices from hvakosterstrommen.no
-- `internal/sun` — NOAA sunrise/sunset, shown in the I DAG header and on the weather page
+- `internal/sun` — NOAA sunrise/sunset, shown with the change in daylight since yesterday in the I DAG header and on the weather page
 - `internal/buildinfo` — build time, set by the CI build via `-ldflags -X` (shown as "dev" otherwise)
 - `internal/view` — builds template data; `internal/views` — templ components;
   `internal/web` — HTTP, SSE hub, static files

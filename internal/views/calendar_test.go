@@ -48,7 +48,7 @@ func TestSunInTodayHeader(t *testing.T) {
 		}
 		return b.String()
 	}
-	if got := render(view.Sun{Rise: "07:23", Set: "16:37"}); !strings.Contains(got, `<span class="label sun">Sol 07:23 · 16:37</span>`) {
+	if got := render(view.Sun{Rise: "07:23", Set: "16:37", Change: "−5 min"}); !strings.Contains(got, `<span class="label sun">Sol 07:23 · 16:37 · −5 min</span>`) {
 		t.Errorf("sun missing from header: %s", got)
 	}
 	if got := render(view.Sun{}); strings.Contains(got, "Sol") {

@@ -277,10 +277,8 @@ func sunRow(now time.Time) Row {
 		return r
 	}
 	r.Value = rise.Format("15:04") + "–" + set.Format("15:04")
-	length := set.Sub(rise)
-	r.Details = []string{duration(length) + " dagslys"}
-	if rise0, set0, ok := sun.Times(now.AddDate(0, 0, -1), osloLat, osloLon); ok {
-		diff := int(tz.Round((length - set0.Sub(rise0)).Minutes()))
+	r.Details = []string{duration(set.Sub(rise)) + " dagslys"}
+	if diff, ok := daylightChange(now); ok {
 		switch {
 		case diff < 0:
 			r.Details = append(r.Details, strconv.Itoa(-diff)+nbsp+"min kortere enn i går")
