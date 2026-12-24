@@ -13,7 +13,9 @@ import (
 )
 
 func TestHandle(t *testing.T) {
+	at := time.Date(2026, 3, 10, 14, 6, 0, 0, tz.Oslo)
 	s := New()
+	s.now = func() time.Time { return at }
 	s.handle("tellulf/weather/tempOut", "-3.5")
 	s.handle("tellulf/weather/humidity", " 81.2\n")
 	s.handle("tellulf/weather/pressure", "1013")
@@ -25,7 +27,8 @@ func TestHandle(t *testing.T) {
 	if got.TempOut == nil || *got.TempOut != -3.5 ||
 		got.HumOut == nil || *got.HumOut != 81.2 ||
 		got.Pressure == nil || *got.Pressure != 1013 ||
-		!got.LastTempTime.Equal(time.Date(2026, 3, 10, 14, 5, 0, 0, tz.Oslo)) {
+		!got.LastTempTime.Equal(time.Date(2026, 3, 10, 14, 5, 0, 0, tz.Oslo)) ||
+		!got.TempReceived.Equal(at) {
 		t.Errorf("got %+v", got)
 	}
 

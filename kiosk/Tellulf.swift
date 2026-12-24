@@ -108,6 +108,24 @@ final class Kiosk: NSObject, NSApplicationDelegate, WKNavigationDelegate {
 		retryLater("load failed: \(error.localizedDescription)")
 	}
 
+	// HTTP errors (such as a proxy's 502 while the server restarts) finish like normal pages,
+	// with no client.js to recover.
+	func webView(
+		_ webView: WKWebView,
+		decidePolicyFor navigationResponse: WKNavigationResponse,
+		decisionHandler: @escaping (WKNavigationResponsePolicy) -> Void
+	) {
+		if navigationResponse.isForMainFrame,
+			let http = navigationResponse.response as? HTTPURLResponse,
+			http.statusCode >= 400
+		{
+			decisionHandler(.cancel)
+			retryLater("HTTP \(http.statusCode)")
+			return
+		}
+		decisionHandler(.allow)
+	}
+
 	func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
 		log("web process ended; loading \(url)")
 		load()

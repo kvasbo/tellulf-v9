@@ -41,7 +41,11 @@ const sensorMaxAge = 20 * time.Minute
 // the forecast for the current hour. hours[0] is the hour now falls in.
 func BuildWeather(r smarthouse.Readings, hours []weather.Hourly, now time.Time) Weather {
 	w := Weather{Line1: line1(hours), Line2: line2(hours, now), Columns: columns(hours)}
-	sensorFresh := r.TempOut != nil && (r.LastTempTime.IsZero() || now.Sub(r.LastTempTime) <= sensorMaxAge)
+	tempTime := r.LastTempTime
+	if tempTime.IsZero() {
+		tempTime = r.TempReceived
+	}
+	sensorFresh := r.TempOut != nil && (tempTime.IsZero() || now.Sub(tempTime) <= sensorMaxAge)
 	switch {
 	case sensorFresh:
 		w.Temperature = Deg(*r.TempOut)

@@ -313,7 +313,7 @@ func (c *Client) login(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	if status >= 500 || status == http.StatusTooManyRequests {
+	if status >= 500 || status == http.StatusTooManyRequests || status == http.StatusRequestTimeout {
 		return fmt.Errorf("login: HTTP %d", status)
 	}
 	var answer struct {
@@ -322,9 +322,16 @@ func (c *Client) login(ctx context.Context) error {
 		} `json:"accessToken"`
 		ErrorKey string `json:"errorKey"`
 	}
-	if err := json.Unmarshal(body, &answer); err != nil || answer.AccessToken.Token == "" {
-		// Also what a required second factor looks like.
-		return fmt.Errorf("%w: HTTP %d %s", errRejected, status, answer.ErrorKey)
+	if err := json.Unmarshal(body, &answer); err != nil {
+		// An HTML error/maintenance page isn't a rejected password.
+		return fmt.Errorf("login: HTTP %d: %w", status, err)
+	}
+	if answer.AccessToken.Token == "" {
+		if status == http.StatusOK || status == http.StatusBadRequest || status == http.StatusUnauthorized || status == http.StatusForbidden || answer.ErrorKey != "" {
+			// Also what a required second factor looks like.
+			return fmt.Errorf("%w: HTTP %d %s", errRejected, status, answer.ErrorKey)
+		}
+		return fmt.Errorf("login: HTTP %d", status)
 	}
 	c.token = answer.AccessToken.Token
 	return nil

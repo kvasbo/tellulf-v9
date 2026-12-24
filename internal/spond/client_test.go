@@ -222,6 +222,37 @@ func TestRejectedLoginIsNotRetried(t *testing.T) {
 	}
 }
 
+func TestNonJSONLoginFailureIsRetried(t *testing.T) {
+	var logins atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/auth2/login":
+			if logins.Add(1) == 1 {
+				w.WriteHeader(http.StatusForbidden)
+				w.Write([]byte("<html>blocked</html>"))
+				return
+			}
+			w.Write([]byte(`{"accessToken": {"token": "tok"}}`))
+		case "/groups/":
+			w.Write([]byte(groupsJSON))
+		case "/sponds/":
+			w.Write([]byte(eventsJSON))
+		}
+	}))
+	t.Cleanup(srv.Close)
+	c := New(Config{Email: "a@b.no", Password: "hemmelig"})
+	c.base = srv.URL + "/"
+
+	c.refresh(context.Background(), clientNow)
+	c.refresh(context.Background(), clientNow.Add(refreshEvery))
+	if n := logins.Load(); n != 2 {
+		t.Fatalf("%d logins, want 2", n)
+	}
+	if len(c.eventsAt(clientNow.Add(refreshEvery))) != 4 {
+		t.Error("expected events after retry succeeded")
+	}
+}
+
 // A hiccup keeps what we have. If Spond stays away, the old replies are
 // dropped rather than shown as if they were true now.
 func TestFailureKeepsEventsForAnHour(t *testing.T) {

@@ -97,10 +97,20 @@ function checkCalendarVisibility() {
 	// clientHeight includes the padding; the days stack from the content edge.
 	const limit =
 		days.clientHeight - Number.parseFloat(getComputedStyle(days).paddingTop);
+	// Reset first: hidden days have offsetHeight 0, so a second pass (e.g.
+	// after document.fonts.ready) would otherwise unhide them.
+	const dayEls = days.querySelectorAll('.day');
+	for (const el of dayEls) {
+		el.classList.remove('day-hidden');
+	}
 	let cumulativeHeight = 0;
-	for (const el of days.querySelectorAll('.day')) {
+	const hidden = [];
+	for (const el of dayEls) {
 		cumulativeHeight += el.offsetHeight;
-		el.classList.toggle('day-hidden', cumulativeHeight > limit);
+		if (cumulativeHeight > limit) hidden.push(el);
+	}
+	for (const el of hidden) {
+		el.classList.add('day-hidden');
 	}
 }
 

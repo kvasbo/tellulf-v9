@@ -24,6 +24,7 @@ import (
 type Readings struct {
 	TempOut      *float64
 	LastTempTime time.Time // zero until the sensor has reported a time
+	TempReceived time.Time // when TempOut was last received
 	HumOut       *float64
 	Pressure     *float64
 }
@@ -237,5 +238,8 @@ func (s *Smarthouse) handle(topic, payload string) {
 		return
 	}
 	*target = &v
+	if topic == "tellulf/weather/tempOut" {
+		s.data.TempReceived = s.now()
+	}
 	slog.Debug("MQTT value set", "topic", topic, "value", v)
 }

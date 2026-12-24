@@ -164,8 +164,14 @@ func TestBirthday(t *testing.T) {
 	if !ok || name != "Kai Lützenkirchen" || age != 45 {
 		t.Errorf("got %q %d %v, want Kai Lützenkirchen 45 true", name, age, ok)
 	}
-	if _, _, ok := (Event{Title: "Kai"}).Birthday(2026); ok {
-		t.Error("a title without a year should not parse")
+	name, age, ok = Event{Title: "Bø 1980"}.Birthday(2026)
+	if !ok || name != "Bø" || age != 46 {
+		t.Errorf("got %q %d %v, want Bø 46 true", name, age, ok)
+	}
+	for _, title := range []string{"Kai", "Ola Nordmann 12345", "Ola 1980!", "1980"} {
+		if _, _, ok := (Event{Title: title}).Birthday(2026); ok {
+			t.Errorf("%q should not parse as a birthday", title)
+		}
 	}
 }
 

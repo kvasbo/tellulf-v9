@@ -201,6 +201,15 @@ func TestBuildWeatherTemperature(t *testing.T) {
 	if got := BuildWeather(stale, h, now).Temperature; got != "11°" {
 		t.Errorf("stale sensor: got %q, want the forecast", got)
 	}
+	// Without LastTempTime, TempReceived still expires a dead sensor.
+	freshRecv := smarthouse.Readings{TempOut: &sensor, TempReceived: now.Add(-5 * time.Minute)}
+	if got := BuildWeather(freshRecv, h, now).Temperature; got != "13°" {
+		t.Errorf("fresh received sensor: got %q", got)
+	}
+	staleRecv := smarthouse.Readings{TempOut: &sensor, TempReceived: now.Add(-21 * time.Minute)}
+	if got := BuildWeather(staleRecv, h, now).Temperature; got != "11°" {
+		t.Errorf("stale received sensor: got %q, want the forecast", got)
+	}
 	if got := BuildWeather(smarthouse.Readings{}, h, now).Temperature; got != "11°" {
 		t.Errorf("fallback: got %q", got)
 	}

@@ -150,20 +150,20 @@ func displayTime(e Event, dayType DayType) DisplayTime {
 	}
 }
 
-var birthYearPattern = regexp.MustCompile(`(?i)[A-Za-z0-9 ]+\s[0-9]+`)
+var birthYearPattern = regexp.MustCompile(`^(.+?)\s+(\d{4})$`)
 
 // Birthday parses a birthday title like "Ola Nordmann 1980" into the name
 // and the age reached in thisYear. ok is false when the title has no year.
 func (e Event) Birthday(thisYear int) (name string, age int, ok bool) {
-	title := []rune(e.Title)
-	if !birthYearPattern.MatchString(e.Title) || len(title) < 5 {
+	m := birthYearPattern.FindStringSubmatch(strings.TrimSpace(e.Title))
+	if m == nil {
 		return "", 0, false
 	}
-	year, err := strconv.Atoi(string(title[len(title)-4:]))
+	year, err := strconv.Atoi(m[2])
 	if err != nil {
 		return "", 0, false
 	}
-	return string(title[:len(title)-5]), thisYear - year, true
+	return m[1], thisYear - year, true
 }
 
 // displayTitle turns "Ola Nordmann 1980" into "Ola Nordmann (46 år)" for
